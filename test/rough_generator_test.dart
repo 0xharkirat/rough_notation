@@ -29,10 +29,9 @@ void main() {
         end: const Offset(100, 0),
       );
 
-      final random1 = Random(42);
       final entity1 = RoughGenerator.generateLine(
         line,
-        Random(123),
+        Random(42),
         iterations: 1,
       );
       final random2 = Random(42);
@@ -48,7 +47,6 @@ void main() {
         start: const Offset(0, 0),
         end: const Offset(100, 0),
       );
-      final random = Random(123);
 
       final entity1 = RoughGenerator.generateLine(
         line,

@@ -1,3 +1,7 @@
+## 0.0.3
+
+- Fixed analysis warnings in test files to improve pub.dev score
+
 ## 0.0.2
 
 - Added `iterations` property to all annotations for configurable sketchiness (default: 2)

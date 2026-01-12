@@ -12,8 +12,8 @@ void main() {
           home: Scaffold(
             body: Center(
               child: RoughUnderlineAnnotation(
-                child: const Text('Hello'),
                 iterations: 1,
+                child: const Text('Hello'),
               ),
             ),
           ),
@@ -43,8 +43,8 @@ void main() {
           home: Scaffold(
             body: Center(
               child: RoughBoxAnnotation(
-                child: const Text('Box Me'),
                 iterations: 3,
+                child: const Text('Box Me'),
               ),
             ),
           ),
