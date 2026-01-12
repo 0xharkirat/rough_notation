@@ -4,6 +4,8 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:rough_notation/src/annotations/rough_annotation.dart';
 import 'package:rough_notation/src/utils/colors.dart';
+import 'package:rough_notation/src/core/models.dart';
+import 'package:rough_notation/src/core/rough_generator.dart';
 import '../painters/line_painter.dart';
 
 /// A hand-drawn style underline annotation.
@@ -40,52 +42,74 @@ class RoughUnderlineAnnotation extends RoughAnnotation {
 
     /// Optional controller to manually control the animation.
     super.controller,
+
+    /// Number of iterations (passes) to draw.
+    super.iterations,
   }) : super();
 
   @override
   Widget buildWithAnimation(
     BuildContext context,
     Animation<double> animation,
-    GlobalKey<State<StatefulWidget>> childKey,
+    GlobalKey childKey,
     int seed,
+    RoughCache cache,
   ) {
     final renderBox = childKey.currentContext?.findRenderObject() as RenderBox?;
     final size = renderBox?.size ?? Size.zero;
 
-    final width = size.width;
-    final height = size.height;
+    // Check if we need to regenerate paths
+    if (cache.lastSize != size ||
+        cache.lastIterations != iterations ||
+        cache.entities == null) {
+      final width = size.width;
+      final height = size.height;
 
-    // Position the underline slightly below the widget
-    final baseY = height + (padding ?? 0) / 2;
+      // Position the underline slightly below the widget
+      final baseY = height + (padding ?? 0) / 2;
 
-    // Random Y offset to simulate sketchy effect on second line
-    final yOffset = Random(seed + 3).nextInt(7) - 3;
+      // Random Y offset to simulate sketchy effect on second line
+      final yOffset = Random(seed + 3).nextInt(7) - 3;
+      final random = Random(seed);
 
-    final lines = [
-      /// First stroke: left to right straight line
-      SketchLine(
-        start: Offset(0, baseY),
-        end: Offset(width, baseY),
-        fromProgress: 0.0,
-        toProgress: 0.5,
-      ),
+      final lines = [
+        /// First stroke: left to right straight line
+        SketchLine(
+          start: Offset(0, baseY),
+          end: Offset(width, baseY),
+          fromProgress: 0.0,
+          toProgress: 0.5,
+        ),
 
-      /// Second stroke: right to left with vertical jitter
-      SketchLine(
-        start: Offset(width, baseY),
-        end: Offset(0, baseY + yOffset),
-        fromProgress: 0.5,
-        toProgress: 1.0,
-      ),
-    ];
+        /// Second stroke: right to left with vertical jitter
+        SketchLine(
+          start: Offset(width, baseY),
+          end: Offset(0, baseY + yOffset),
+          fromProgress: 0.5,
+          toProgress: 1.0,
+        ),
+      ];
+
+      cache.entities =
+          lines
+              .map(
+                (l) => RoughGenerator.generateLine(
+                  l,
+                  random,
+                  iterations: iterations,
+                ),
+              )
+              .toList();
+      cache.lastSize = size;
+      cache.lastIterations = iterations;
+    }
 
     return CustomPaint(
       foregroundPainter: LinePainter(
-        lines: lines,
+        entities: cache.entities!,
         color: color,
         strokeWidth: strokeWidth,
         progress: animation.value,
-        seed: seed,
       ),
       child: Padding(
         padding: EdgeInsets.only(bottom: padding ?? 0.0),

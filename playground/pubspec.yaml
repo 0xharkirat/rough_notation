@@ -36,7 +36,7 @@ dependencies:
   cupertino_icons: ^1.0.8
   rough_notation:
     path: ../
-  shadcn_ui: ^0.24.0
+  shadcn_ui: ^0.43.1
   google_fonts: ^6.2.1
   textf: ^0.3.0
   url_launcher: ^6.3.1

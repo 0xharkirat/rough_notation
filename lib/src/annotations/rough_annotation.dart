@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:rough_notation/rough_notation.dart';
+import '../core/models.dart';
 
 /// Base abstract class for all rough annotation widgets.
 /// Handles animation lifecycle, delay logic, controller/group registration, etc.
@@ -32,7 +33,12 @@ abstract class RoughAnnotation extends StatefulWidget {
     this.sequence,
 
     /// Padding around the child to include in annotation drawing bounds.
+    /// Padding around the child to include in annotation drawing bounds.
     this.padding,
+
+    /// Number of times to draw the annotation (default: 2).
+    /// Simulates a sketchier look with more passes.
+    this.iterations = 2,
   });
 
   final Widget child;
@@ -43,6 +49,7 @@ abstract class RoughAnnotation extends StatefulWidget {
   final double? padding;
   final String? group;
   final int? sequence;
+  final int iterations;
   final RoughAnnotationController? controller;
 
   /// Implemented by each annotation to return a widget using the animated value.
@@ -51,6 +58,7 @@ abstract class RoughAnnotation extends StatefulWidget {
     Animation<double> animation,
     GlobalKey childKey,
     int seed,
+    RoughCache cache,
   );
 
   @override
@@ -67,6 +75,9 @@ class _RoughAnnotationState extends State<RoughAnnotation>
 
   /// Random seed used for jitter variation in annotation paths.
   late final int _seed;
+
+  /// Cache for generated paths to prevent re-generation on every frame.
+  final RoughCache _cache = RoughCache();
 
   @override
   void initState() {
@@ -115,8 +126,13 @@ class _RoughAnnotationState extends State<RoughAnnotation>
     return AnimatedBuilder(
       animation: _animation,
       builder:
-          (_, __) =>
-              widget.buildWithAnimation(context, _animation, _childKey, _seed),
+          (_, __) => widget.buildWithAnimation(
+            context,
+            _animation,
+            _childKey,
+            _seed,
+            _cache,
+          ),
     );
   }
 }

@@ -14,7 +14,7 @@ It uses Flutter’s **CustomPainter** to render the annotations, supporting conf
 ## 🌐 Playground
 
 See the landing page which has the complete showcase:
-👉 [roughnotation.0xharkirat.com](https://roughnotation.0xharkirat.com)
+👉 [roughnotation-flutter.web.app](https://roughnotation-flutter.web.app)
 
 It showcases all use cases, animation types, groupings, styling controls, and more — all built with Flutter Web.
 
@@ -38,6 +38,7 @@ Explore source in the `playground/` folder.
   - Manual triggers
   - Group-based sequencing
   - `WidgetSpan` for rich text use
+38:   - `iterations` for sketchier multi-stroke effect
 
 ---
 
@@ -56,6 +57,7 @@ flutter pub add rough_notation
 ```dart
 RoughUnderlineAnnotation(
   child: Text('Flutter is fun!'),
+  iterations: 3, // Optional: default is 2
 )
 ```
 

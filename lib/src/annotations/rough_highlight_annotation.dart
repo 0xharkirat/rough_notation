@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:rough_notation/src/annotations/rough_annotation.dart';
 import 'package:rough_notation/src/painters/line_painter.dart';
 import 'package:rough_notation/src/utils/colors.dart';
+import 'package:rough_notation/src/core/models.dart';
+import 'package:rough_notation/src/core/rough_generator.dart';
 
 /// A sketchy highlight-style annotation behind a widget.
 ///
@@ -40,50 +42,71 @@ class RoughHighlightAnnotation extends RoughAnnotation {
 
     /// Sequence index within group.
     super.sequence,
+
+    /// Number of iterations (passes) to draw.
+    super.iterations,
   });
 
   @override
   Widget buildWithAnimation(
     BuildContext context,
     Animation<double> animation,
-    GlobalKey<State<StatefulWidget>> childKey,
+    GlobalKey childKey,
     int seed,
+    RoughCache cache,
   ) {
     final renderBox = childKey.currentContext?.findRenderObject() as RenderBox?;
     final size = renderBox?.size ?? Size.zero;
 
-    final width = size.width;
-    final height = size.height;
+    if (cache.lastSize != size ||
+        cache.lastIterations != iterations ||
+        cache.entities == null) {
+      final width = size.width;
+      final height = size.height;
 
-    // Line is drawn across the vertical center of the widget
-    final from = Offset(0, height / 2);
-    final to = Offset(width, height / 2);
+      // Line is drawn across the vertical center of the widget
+      final from = Offset(0, height / 2);
+      final to = Offset(width, height / 2);
 
-    final lines = [
-      /// Forward stroke — left to right
-      SketchLine(start: from, end: to, fromProgress: 0.0, toProgress: 0.5),
+      final lines = [
+        /// Forward stroke — left to right
+        SketchLine(start: from, end: to, fromProgress: 0.0, toProgress: 0.5),
 
-      /// Reverse stroke — adds randomness to simulate natural brush stroke
-      SketchLine(
-        start: to,
-        end: from.translate(10, Random(seed).nextDouble() * 25 - 12.5),
-        fromProgress: 0.5,
-        toProgress: 1.0,
-      ),
-    ];
+        /// Reverse stroke — adds randomness to simulate natural brush stroke
+        SketchLine(
+          start: to,
+          end: from.translate(10, Random(seed).nextDouble() * 25 - 12.5),
+          fromProgress: 0.5,
+          toProgress: 1.0,
+        ),
+      ];
+
+      final rand = Random(seed);
+      cache.entities =
+          lines
+              .map(
+                (l) => RoughGenerator.generateLine(
+                  l,
+                  rand,
+                  iterations: iterations,
+                ),
+              )
+              .toList();
+      cache.lastSize = size;
+      cache.lastIterations = iterations;
+    }
 
     return CustomPaint(
       painter: LinePainter(
-        lines: lines,
+        entities: cache.entities!,
         color: color,
         progress: animation.value,
-        seed: seed,
 
         /// Use flat edge for highlight line (like a marker)
         strokeCap: StrokeCap.butt,
 
         /// Make the line as tall as the widget itself
-        strokeWidth: height,
+        strokeWidth: size.height > 0 ? size.height : 0.0,
       ),
       child: Padding(
         padding: EdgeInsets.all(padding ?? 0.0),
