@@ -4,6 +4,8 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:rough_notation/src/annotations/rough_annotation.dart';
 import 'package:rough_notation/src/utils/colors.dart';
+import 'package:rough_notation/src/core/models.dart';
+import 'package:rough_notation/src/core/rough_generator.dart';
 import '../painters/line_painter.dart';
 
 /// Draws an animated "crossed-off" (X) annotation over a widget.
@@ -43,67 +45,88 @@ class RoughCrossedOffAnnotation extends RoughAnnotation {
 
     /// Sequence order within the group.
     super.sequence,
+
+    /// Number of iterations (passes) to draw.
+    super.iterations,
   });
 
   @override
   Widget buildWithAnimation(
     BuildContext context,
     Animation<double> animation,
-    GlobalKey<State<StatefulWidget>> childKey,
+    GlobalKey childKey,
     int seed,
+    RoughCache cache,
   ) {
     final renderBox = childKey.currentContext?.findRenderObject() as RenderBox?;
     final size = renderBox?.size ?? Size.zero;
-    final width = size.width;
-    final height = size.height;
 
-    final random = Random(seed);
+    if (cache.lastSize != size ||
+        cache.lastIterations != iterations ||
+        cache.entities == null) {
+      final width = size.width;
+      final height = size.height;
 
-    /// Slight randomness to simulate sketchy reverse strokes
-    final offset1 = random.nextInt(5) - 2;
-    final offset2 = random.nextInt(5) - 2;
+      final random = Random(seed);
 
-    final lines = [
-      /// First stroke: top-left → bottom-right
-      SketchLine(
-        start: Offset(0, 0),
-        end: Offset(width, height),
-        fromProgress: 0.0,
-        toProgress: 0.25,
-      ),
+      /// Slight randomness to simulate sketchy reverse strokes
+      final offset1 = random.nextInt(5) - 2;
+      final offset2 = random.nextInt(5) - 2;
 
-      /// Reverse of first stroke with slight offset
-      SketchLine(
-        start: Offset(width, height),
-        end: Offset(0.0 + offset1, 0.0 + offset2),
-        fromProgress: 0.25,
-        toProgress: 0.5,
-      ),
+      final lines = [
+        /// First stroke: top-left → bottom-right
+        SketchLine(
+          start: Offset(0, 0),
+          end: Offset(width, height),
+          fromProgress: 0.0,
+          toProgress: 0.25,
+        ),
 
-      /// Second stroke: top-right → bottom-left
-      SketchLine(
-        start: Offset(width, 0),
-        end: Offset(0, height),
-        fromProgress: 0.5,
-        toProgress: 0.75,
-      ),
+        /// Reverse of first stroke with slight offset
+        SketchLine(
+          start: Offset(width, height),
+          end: Offset(0.0 + offset1, 0.0 + offset2),
+          fromProgress: 0.25,
+          toProgress: 0.5,
+        ),
 
-      /// Reverse of second stroke with slight offset
-      SketchLine(
-        start: Offset(0, height),
-        end: Offset(width + offset2, 0.0 + offset1),
-        fromProgress: 0.75,
-        toProgress: 1.0,
-      ),
-    ];
+        /// Second stroke: top-right → bottom-left
+        SketchLine(
+          start: Offset(width, 0),
+          end: Offset(0, height),
+          fromProgress: 0.5,
+          toProgress: 0.75,
+        ),
+
+        /// Reverse of second stroke with slight offset
+        SketchLine(
+          start: Offset(0, height),
+          end: Offset(width + offset2, 0.0 + offset1),
+          fromProgress: 0.75,
+          toProgress: 1.0,
+        ),
+      ];
+
+      cache.entities =
+          lines
+              .map(
+                (l) => RoughGenerator.generateLine(
+                  l,
+                  random,
+                  iterations: iterations,
+                ),
+              )
+              .toList();
+      cache.lastSize = size;
+      cache.lastIterations = iterations;
+    }
 
     return CustomPaint(
       foregroundPainter: LinePainter(
-        lines: lines,
+        entities: cache.entities!,
         color: color,
         strokeWidth: strokeWidth,
         progress: animation.value,
-        seed: seed,
       ),
       child: Padding(
         padding: EdgeInsets.all(padding ?? 0.0),

@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:rough_notation/src/annotations/rough_annotation.dart';
 import 'package:rough_notation/src/utils/colors.dart';
 import 'package:rough_notation/src/painters/line_painter.dart';
+import 'package:rough_notation/src/core/models.dart';
+import 'package:rough_notation/src/core/rough_generator.dart';
+import 'dart:math';
 
 /// Draws sketchy brackets (left, right, top, bottom) around a widget using hand-drawn-style lines.
 ///
@@ -41,6 +44,9 @@ class RoughBracketAnnotation extends RoughAnnotation {
 
     /// Optional controller to manually trigger animation.
     super.controller,
+
+    /// Number of iterations (passes) to draw.
+    super.iterations,
   });
 
   final List<String> brackets;
@@ -49,161 +55,179 @@ class RoughBracketAnnotation extends RoughAnnotation {
   Widget buildWithAnimation(
     BuildContext context,
     Animation<double> animation,
-    GlobalKey<State<StatefulWidget>> childKey,
+    GlobalKey childKey,
     int seed,
+    RoughCache cache,
   ) {
     final renderBox = childKey.currentContext?.findRenderObject() as RenderBox?;
     final size = renderBox?.size ?? Size.zero;
 
-    /// Define the rectangle that includes the widget and the padding.
-    final paddingValue = padding ?? 0.0;
-    final rect = Rect.fromLTWH(
-      -paddingValue,
-      -paddingValue,
-      size.width + paddingValue * 2,
-      size.height + paddingValue * 2,
-    );
+    if (cache.lastSize != size ||
+        cache.lastIterations != iterations ||
+        cache.entities == null) {
+      /// Define the rectangle that includes the widget and the padding.
+      final paddingValue = padding ?? 0.0;
+      final rect = Rect.fromLTWH(
+        -paddingValue,
+        -paddingValue,
+        size.width + paddingValue * 2,
+        size.height + paddingValue * 2,
+      );
 
-    final double left = rect.left;
-    final double top = rect.top;
-    final double right = rect.right;
-    final double bottom = rect.bottom;
+      final double left = rect.left;
+      final double top = rect.top;
+      final double right = rect.right;
+      final double bottom = rect.bottom;
 
-    final lines = <SketchLine>[];
-    final totalBrackets = brackets.length;
+      final lines = <SketchLine>[];
+      final totalBrackets = brackets.length;
 
-    // Loop through each requested bracket side.
-    for (int i = 0; i < totalBrackets; i++) {
-      final side = brackets[i];
+      // Loop through each requested bracket side.
+      for (int i = 0; i < totalBrackets; i++) {
+        final side = brackets[i];
 
-      // These determine where in the overall animation timeline this bracket appears.
-      final bracketStart = i / totalBrackets;
-      final bracketEnd = (i + 1) / totalBrackets;
-      final unit = (bracketEnd - bracketStart) / 3;
+        // These determine where in the overall animation timeline this bracket appears.
+        final bracketStart = i / totalBrackets;
+        final bracketEnd = (i + 1) / totalBrackets;
+        final unit = (bracketEnd - bracketStart) / 3;
 
-      // Draw each bracket in 3 parts for a rough animated feel.
-      switch (side) {
-        case 'left':
-          lines.addAll([
-            /// Top horizontal inward
-            SketchLine(
-              start: Offset(left + 12, top),
-              end: Offset(left, top),
-              fromProgress: bracketStart,
-              toProgress: bracketStart + unit,
-            ),
+        // Draw each bracket in 3 parts for a rough animated feel.
+        switch (side) {
+          case 'left':
+            lines.addAll([
+              /// Top horizontal inward
+              SketchLine(
+                start: Offset(left + 12, top),
+                end: Offset(left, top),
+                fromProgress: bracketStart,
+                toProgress: bracketStart + unit,
+              ),
 
-            /// Vertical down
-            SketchLine(
-              start: Offset(left, top),
-              end: Offset(left, bottom),
-              fromProgress: bracketStart + unit,
-              toProgress: bracketStart + 2 * unit,
-            ),
+              /// Vertical down
+              SketchLine(
+                start: Offset(left, top),
+                end: Offset(left, bottom),
+                fromProgress: bracketStart + unit,
+                toProgress: bracketStart + 2 * unit,
+              ),
 
-            /// Bottom horizontal outward
-            SketchLine(
-              start: Offset(left, bottom),
-              end: Offset(left + 12, bottom),
-              fromProgress: bracketStart + 2 * unit,
-              toProgress: bracketEnd,
-            ),
-          ]);
-          break;
+              /// Bottom horizontal outward
+              SketchLine(
+                start: Offset(left, bottom),
+                end: Offset(left + 12, bottom),
+                fromProgress: bracketStart + 2 * unit,
+                toProgress: bracketEnd,
+              ),
+            ]);
+            break;
 
-        case 'right':
-          lines.addAll([
-            /// Top horizontal outward
-            SketchLine(
-              start: Offset(right - 12, top),
-              end: Offset(right, top),
-              fromProgress: bracketStart,
-              toProgress: bracketStart + unit,
-            ),
+          case 'right':
+            lines.addAll([
+              /// Top horizontal outward
+              SketchLine(
+                start: Offset(right - 12, top),
+                end: Offset(right, top),
+                fromProgress: bracketStart,
+                toProgress: bracketStart + unit,
+              ),
 
-            /// Vertical down
-            SketchLine(
-              start: Offset(right, top),
-              end: Offset(right, bottom),
-              fromProgress: bracketStart + unit,
-              toProgress: bracketStart + 2 * unit,
-            ),
+              /// Vertical down
+              SketchLine(
+                start: Offset(right, top),
+                end: Offset(right, bottom),
+                fromProgress: bracketStart + unit,
+                toProgress: bracketStart + 2 * unit,
+              ),
 
-            /// Bottom horizontal inward
-            SketchLine(
-              start: Offset(right, bottom),
-              end: Offset(right - 12, bottom),
-              fromProgress: bracketStart + 2 * unit,
-              toProgress: bracketEnd,
-            ),
-          ]);
-          break;
+              /// Bottom horizontal inward
+              SketchLine(
+                start: Offset(right, bottom),
+                end: Offset(right - 12, bottom),
+                fromProgress: bracketStart + 2 * unit,
+                toProgress: bracketEnd,
+              ),
+            ]);
+            break;
 
-        case 'top':
-          lines.addAll([
-            /// Left vertical downward
-            SketchLine(
-              start: Offset(left, top + 12),
-              end: Offset(left, top),
-              fromProgress: bracketStart,
-              toProgress: bracketStart + unit,
-            ),
+          case 'top':
+            lines.addAll([
+              /// Left vertical downward
+              SketchLine(
+                start: Offset(left, top + 12),
+                end: Offset(left, top),
+                fromProgress: bracketStart,
+                toProgress: bracketStart + unit,
+              ),
 
-            /// Horizontal across top
-            SketchLine(
-              start: Offset(left, top),
-              end: Offset(right, top),
-              fromProgress: bracketStart + unit,
-              toProgress: bracketStart + 2 * unit,
-            ),
+              /// Horizontal across top
+              SketchLine(
+                start: Offset(left, top),
+                end: Offset(right, top),
+                fromProgress: bracketStart + unit,
+                toProgress: bracketStart + 2 * unit,
+              ),
 
-            /// Right vertical upward
-            SketchLine(
-              start: Offset(right, top),
-              end: Offset(right, top + 12),
-              fromProgress: bracketStart + 2 * unit,
-              toProgress: bracketEnd,
-            ),
-          ]);
-          break;
+              /// Right vertical upward
+              SketchLine(
+                start: Offset(right, top),
+                end: Offset(right, top + 12),
+                fromProgress: bracketStart + 2 * unit,
+                toProgress: bracketEnd,
+              ),
+            ]);
+            break;
 
-        case 'bottom':
-          lines.addAll([
-            /// Left vertical upward
-            SketchLine(
-              start: Offset(left, bottom - 12),
-              end: Offset(left, bottom),
-              fromProgress: bracketStart,
-              toProgress: bracketStart + unit,
-            ),
+          case 'bottom':
+            lines.addAll([
+              /// Left vertical upward
+              SketchLine(
+                start: Offset(left, bottom - 12),
+                end: Offset(left, bottom),
+                fromProgress: bracketStart,
+                toProgress: bracketStart + unit,
+              ),
 
-            /// Horizontal across bottom
-            SketchLine(
-              start: Offset(left, bottom),
-              end: Offset(right, bottom),
-              fromProgress: bracketStart + unit,
-              toProgress: bracketStart + 2 * unit,
-            ),
+              /// Horizontal across bottom
+              SketchLine(
+                start: Offset(left, bottom),
+                end: Offset(right, bottom),
+                fromProgress: bracketStart + unit,
+                toProgress: bracketStart + 2 * unit,
+              ),
 
-            /// Right vertical downward
-            SketchLine(
-              start: Offset(right, bottom),
-              end: Offset(right, bottom - 12),
-              fromProgress: bracketStart + 2 * unit,
-              toProgress: bracketEnd,
-            ),
-          ]);
-          break;
+              /// Right vertical downward
+              SketchLine(
+                start: Offset(right, bottom),
+                end: Offset(right, bottom - 12),
+                fromProgress: bracketStart + 2 * unit,
+                toProgress: bracketEnd,
+              ),
+            ]);
+            break;
+        }
       }
+
+      final dynamic rand = Random(seed);
+      cache.entities =
+          lines
+              .map(
+                (l) => RoughGenerator.generateLine(
+                  l,
+                  rand,
+                  iterations: iterations,
+                ),
+              )
+              .toList();
+      cache.lastSize = size;
+      cache.lastIterations = iterations;
     }
 
     return CustomPaint(
       foregroundPainter: LinePainter(
-        lines: lines,
+        entities: cache.entities!,
         color: color,
         strokeWidth: strokeWidth,
         progress: animation.value,
-        seed: seed,
       ),
       child: KeyedSubtree(key: childKey, child: child),
     );

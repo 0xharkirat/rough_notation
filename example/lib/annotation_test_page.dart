@@ -1,4 +1,3 @@
-import 'package:example/sub_test_widget.dart';
 import 'package:flutter/material.dart';
 import 'package:rough_notation/rough_notation.dart';
 
@@ -11,6 +10,8 @@ class AnnotationTestPage extends StatefulWidget {
 
 class _AnnotationTestPageState extends State<AnnotationTestPage> {
   final _underlineController = RoughAnnotationController(autoPlay: true);
+  int _iterations = 2;
+  Key _key = UniqueKey();
 
   @override
   void initState() {
@@ -28,7 +29,33 @@ class _AnnotationTestPageState extends State<AnnotationTestPage> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: Row(
+                children: [
+                  Text("Iterations: $_iterations"),
+                  Expanded(
+                    child: Slider(
+                      value: _iterations.toDouble(),
+                      min: 1,
+                      max: 5,
+                      divisions: 4,
+                      label: _iterations.toString(),
+                      onChanged: (v) {
+                        setState(() {
+                          _iterations = v.toInt();
+                          _key =
+                              UniqueKey(); // Force rebuild to apply new iteration count
+                        });
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
             RoughBracketAnnotation(
+              key: ValueKey('bracket-$_key'),
+              iterations: _iterations,
               brackets: ['left', 'right'], // or ['top'], ['bottom'], etc.
               child: Text(
                 'Lorem ipsum dolor sit amet, consectetur adipiscing elit. '
@@ -39,6 +66,8 @@ class _AnnotationTestPageState extends State<AnnotationTestPage> {
 
             const SizedBox(height: 20),
             RoughUnderlineAnnotation(
+              key: ValueKey('underline-$_key'),
+              iterations: _iterations,
               controller: _underlineController,
               delay: const Duration(seconds: 2),
               child: const Text("Manually Triggered Underline"),
@@ -50,6 +79,8 @@ class _AnnotationTestPageState extends State<AnnotationTestPage> {
             const SizedBox(height: 24),
 
             RoughStrikethroughAnnotation(
+              key: ValueKey('strike-$_key'),
+              iterations: _iterations,
               child: const Text(
                 "Standalone Strikethrough",
                 style: TextStyle(fontSize: 24),
@@ -60,6 +91,8 @@ class _AnnotationTestPageState extends State<AnnotationTestPage> {
             Text("Annotation group demo", style: TextStyle(fontSize: 24)),
             const SizedBox(height: 24),
             RoughStrikethroughAnnotation(
+              key: ValueKey('strike-group-$_key'),
+              iterations: _iterations,
               group: 'demo',
               sequence: 2,
               child: const Text(
@@ -69,6 +102,8 @@ class _AnnotationTestPageState extends State<AnnotationTestPage> {
             ),
             const SizedBox(height: 24),
             RoughUnderlineAnnotation(
+              key: ValueKey('underline-group-$_key'),
+              iterations: _iterations,
               controller: _underlineController,
               group: 'demo',
               sequence: 1,
@@ -81,12 +116,16 @@ class _AnnotationTestPageState extends State<AnnotationTestPage> {
 
             const SizedBox(height: 24),
             RoughBoxAnnotation(
+              key: ValueKey('box-$_key'),
+              iterations: _iterations,
               group: 'demo',
               sequence: 3,
               child: const Text("Step 3: Box", style: TextStyle(fontSize: 24)),
             ),
             const SizedBox(height: 24),
             RoughCrossedOffAnnotation(
+              key: ValueKey('crossed-$_key'),
+              iterations: _iterations,
               group: 'demo',
               sequence: 4,
               child: const Text(
@@ -97,11 +136,15 @@ class _AnnotationTestPageState extends State<AnnotationTestPage> {
             const SizedBox(height: 40),
 
             RoughCircleAnnotation(
+              key: ValueKey('circle-$_key'),
+              iterations: _iterations,
               child: Text("Look at me!", style: TextStyle(fontSize: 24)),
             ),
 
             const SizedBox(height: 20),
             RoughHighlightAnnotation(
+              key: ValueKey('highlight-$_key'),
+              iterations: _iterations,
               child: const Text(
                 "Highlight me!",
                 style: TextStyle(fontSize: 24),

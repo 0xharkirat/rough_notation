@@ -1,46 +1,14 @@
 // lib/src/painters/arc_painter.dart
 
-import 'dart:math';
 import 'package:flutter/material.dart';
-
-/// A model that represents a sketch-style arc with jittered edges.
-///
-/// Used specifically for drawing hand-drawn style circles or ellipses.
-class SketchArc {
-  /// The bounding box of the ellipse or circle.
-  final Rect bounds;
-
-  /// Start angle of the arc in radians.
-  final double fromAngle;
-
-  /// End angle of the arc in radians.
-  final double toAngle;
-
-  /// Animation start progress (from 0.0 to 1.0).
-  final double fromProgress;
-
-  /// Animation end progress (from 0.0 to 1.0).
-  final double toProgress;
-
-  /// Whether to draw in a clockwise direction.
-  final bool clockwise;
-
-  const SketchArc({
-    required this.bounds,
-    this.fromAngle = 0,
-    this.toAngle = 2 * pi,
-    this.fromProgress = 0,
-    this.toProgress = 1,
-    this.clockwise = true,
-  });
-}
+import '../core/models.dart';
 
 /// Custom painter that draws animated sketch-style arcs (circles/ellipses).
 ///
-/// Used by [RoughCircleAnnotation].
+/// Refactored to use [RoughEntity] to avoid re-generating paths per frame.
 class ArcPainter extends CustomPainter {
   /// List of arcs to draw.
-  final List<SketchArc> arcs;
+  final List<RoughEntity> entities;
 
   /// Current animation progress (0.0 to 1.0).
   final double progress;
@@ -51,15 +19,11 @@ class ArcPainter extends CustomPainter {
   /// Stroke width of the arc.
   final double strokeWidth;
 
-  /// Seed to control randomness (for consistent jitter).
-  final int seed;
-
   ArcPainter({
-    required this.arcs,
+    required this.entities,
     required this.progress,
     required this.color,
     required this.strokeWidth,
-    required this.seed,
   });
 
   @override
@@ -71,57 +35,36 @@ class ArcPainter extends CustomPainter {
           ..strokeWidth = strokeWidth
           ..strokeCap = StrokeCap.round;
 
-    for (int i = 0; i < arcs.length; i++) {
-      final arc = arcs[i];
-      final rand = Random(seed + i);
-
-      final totalSweep = arc.toAngle - arc.fromAngle;
-
+    for (final entity in entities) {
       // Compute the local animation progress for this arc
-      final effectiveProgress = ((progress - arc.fromProgress) /
-              (arc.toProgress - arc.fromProgress))
+      final localProgress = ((progress - entity.fromProgress) /
+              (entity.toProgress - entity.fromProgress))
           .clamp(0.0, 1.0);
-      if (effectiveProgress <= 0) continue;
 
-      // Center and radii
-      final rX = arc.bounds.width / 2;
-      final rY = arc.bounds.height / 2;
-      final cx = arc.bounds.left + rX;
-      final cy = arc.bounds.top + rY;
+      if (localProgress <= 0) continue;
 
-      const fullSteps = 120; // number of segments in full arc
-      final path = Path();
-      bool started = false;
-
-      // Generate jittered arc path
-      for (int j = 0; j <= fullSteps; j++) {
-        final t = j / fullSteps;
-        if (t > effectiveProgress) break;
-
-        final angle = arc.fromAngle + (arc.clockwise ? 1 : -1) * totalSweep * t;
-
-        // Add slight jitter to angle and radius
-        final jitterAngle = angle + (rand.nextDouble() - 0.5) * 0.04;
-        final radiusJitterX = rX * (0.985 + rand.nextDouble() * 0.03);
-        final radiusJitterY = rY * (0.985 + rand.nextDouble() * 0.03);
-
-        final x = cx + radiusJitterX * cos(jitterAngle);
-        final y = cy + radiusJitterY * sin(jitterAngle);
-
-        if (!started) {
-          path.moveTo(x, y);
-          started = true;
-        } else {
-          path.lineTo(x, y);
-        }
+      // If fully visible, draw the full path
+      if (localProgress >= 1.0) {
+        canvas.drawPath(entity.path, paint);
+        continue;
       }
 
-      // Close the path if animation is completed
-      if (progress == 1.0) {
-        path.close();
+      // If partially visible, use path metrics
+      final revealedLength = entity.totalLength * localProgress;
+
+      final clippedPath = Path();
+      double currentLength = 0.0;
+
+      for (final metric in entity.metrics) {
+        final remaining = revealedLength - currentLength;
+        if (remaining <= 0) break;
+
+        final drawLength = remaining.clamp(0.0, metric.length);
+        clippedPath.addPath(metric.extractPath(0, drawLength), Offset.zero);
+        currentLength += drawLength;
       }
 
-      canvas.drawPath(path, paint);
+      canvas.drawPath(clippedPath, paint);
     }
   }
 
@@ -130,7 +73,6 @@ class ArcPainter extends CustomPainter {
     return progress != oldDelegate.progress ||
         color != oldDelegate.color ||
         strokeWidth != oldDelegate.strokeWidth ||
-        seed != oldDelegate.seed ||
-        arcs != oldDelegate.arcs;
+        entities != oldDelegate.entities;
   }
 }

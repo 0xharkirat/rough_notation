@@ -1,6 +1,6 @@
 name: rough_notation
 description: "Create animated, hand-drawn-style annotations on widgets using Flutter’s CustomPainter. Inspired by the Rough Notation JS library."
-version: 0.0.1
+version: 0.0.2
 homepage: https://roughnotation-flutter.web.app/
 repository: https://github.com/0xharkirat/rough_notation
 topics:
